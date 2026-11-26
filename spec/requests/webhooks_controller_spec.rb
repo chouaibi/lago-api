@@ -439,4 +439,90 @@ RSpec.describe WebhooksController do
       end
     end
   end
+
+  describe "POST /mastercard" do
+    let(:organization) { create(:organization) }
+    let(:mastercard_provider) { create(:mastercard_provider, organization:) }
+
+    let(:body) do
+      {
+        type: "ORDER.UPDATED",
+        order: {
+          id: "some_invoice_id",
+          status: "CAPTURED"
+        }
+      }
+    end
+
+    let(:result) do
+      result = BaseService::Result.new
+      result.body = body
+      result
+    end
+
+    before do
+      allow(PaymentProviders::Mastercard::HandleIncomingWebhookService).to receive(:call)
+        .with(
+          organization_id: organization.id,
+          code: nil,
+          body: body.to_json,
+          signature: "test_signature"
+        )
+        .and_return(result)
+    end
+
+    it "handles mastercard webhooks" do
+      post(
+        "/webhooks/mastercard/#{mastercard_provider.organization_id}",
+        params: body.to_json,
+        headers: {
+          "Content-Type" => "application/json",
+          "X-Notification-Secret" => "test_signature"
+        }
+      )
+
+      expect(response).to have_http_status(:success)
+      expect(PaymentProviders::Mastercard::HandleIncomingWebhookService).to have_received(:call)
+    end
+
+    context "when failing to handle mastercard event" do
+      let(:result) do
+        BaseService::Result.new.service_failure!(code: "webhook_error", message: "Invalid")
+      end
+
+      it "returns bad request status" do
+        post(
+          "/webhooks/mastercard/#{mastercard_provider.organization_id}",
+          params: body.to_json,
+          headers: {
+            "Content-Type" => "application/json",
+            "X-Notification-Secret" => "test_signature"
+          }
+        )
+
+        expect(response).to have_http_status(:bad_request)
+        expect(PaymentProviders::Mastercard::HandleIncomingWebhookService).to have_received(:call)
+      end
+    end
+
+    context "when service raises an unexpected error" do
+      before do
+        allow(PaymentProviders::Mastercard::HandleIncomingWebhookService).to receive(:call)
+          .and_raise(StandardError.new("Unexpected error"))
+      end
+
+      it "raises the error" do
+        expect do
+          post(
+            "/webhooks/mastercard/#{mastercard_provider.organization_id}",
+            params: body.to_json,
+            headers: {
+              "Content-Type" => "application/json",
+              "X-Notification-Secret" => "test_signature"
+            }
+          )
+        end.to raise_error(StandardError, "Unexpected error")
+      end
+    end
+  end
 end

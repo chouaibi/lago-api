@@ -120,4 +120,25 @@ FactoryBot.define do
       webhook_secret { SecureRandom.hex(32) }
     end
   end
+
+  factory :mastercard_provider, class: "PaymentProviders::MastercardProvider" do
+    organization
+    type { "PaymentProviders::MastercardProvider" }
+    name { "Mastercard" }
+    code { "mastercard_#{SecureRandom.uuid}" }
+    secrets do
+      {merchant_id:, api_password:, webhook_secret:}.to_json
+    end
+
+    settings do
+      {success_redirect_url:}
+    end
+
+    transient do
+      merchant_id { "MERCHANT_#{SecureRandom.uuid}" }
+      api_password { SecureRandom.hex(16) }
+      success_redirect_url { Faker::Internet.url }
+      webhook_secret { SecureRandom.hex(32) }
+    end
+  end
 end

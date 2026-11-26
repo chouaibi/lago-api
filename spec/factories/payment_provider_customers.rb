@@ -53,4 +53,18 @@ FactoryBot.define do
 
     provider_customer_id { SecureRandom.uuid }
   end
+
+  factory :mastercard_customer, class: "PaymentProviderCustomers::MastercardCustomer" do
+    customer
+    organization { customer.organization }
+    payment_provider { association(:mastercard_provider, organization:) }
+
+    transient do
+      mastercard_token { nil }
+    end
+
+    settings do
+      mastercard_token ? {mastercard_token:} : {}
+    end
+  end
 end

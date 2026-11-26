@@ -108,4 +108,23 @@ class WebhooksController < ApplicationController
 
     head(:ok)
   end
+
+  def mastercard
+    result = PaymentProviders::Mastercard::HandleIncomingWebhookService.call(
+      organization_id: params[:organization_id],
+      code: params[:code].presence,
+      body: request.body.read,
+      signature: request.headers["X-Notification-Secret"]
+    )
+
+    unless result.success?
+      if result.error.is_a?(BaseService::ServiceFailure) && result.error.code == "webhook_error"
+        return head(:bad_request)
+      end
+
+      result.raise_if_error!
+    end
+
+    head(:ok)
+  end
 end
